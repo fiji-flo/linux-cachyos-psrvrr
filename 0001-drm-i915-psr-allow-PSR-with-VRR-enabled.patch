@@ -1,0 +1,31 @@
+From: linux-cachyos-psrvrr experiment
+Subject: [PATCH] drm/i915/psr: allow PSR with VRR enabled (experiment)
+
+Since commit 38ff8d2824b7 ("drm/i915/display/dp: Do not enable PSR if VRR
+is enabled") PSR1/PSR2 are refused whenever the CRTC has VRR enabled. The
+stated reason was that the panels available in 2021 did not behave, not a
+source hardware limitation.
+
+Drop the check so a specific panel can be tested with PSR and VRR active
+together. Not for upstream: this removes the restriction for every panel.
+
+Made against v7.4.
+---
+ drivers/gpu/drm/i915/display/intel_psr.c | 6 ------
+ 1 file changed, 6 deletions(-)
+
+--- a/drivers/gpu/drm/i915/display/intel_psr.c
++++ b/drivers/gpu/drm/i915/display/intel_psr.c
+@@ -1670,12 +1670,6 @@
+ 	if (!CAN_PSR(intel_dp) || !display->params.enable_psr)
+ 		return false;
+ 
+-	/*
+-	 * Currently PSR doesn't work reliably with VRR enabled.
+-	 */
+-	if (crtc_state->vrr.enable)
+-		return false;
+-
+ 	entry_setup_frames = intel_psr_entry_setup_frames(intel_dp, conn_state, adjusted_mode);
+ 
+ 	if (entry_setup_frames >= 0) {
