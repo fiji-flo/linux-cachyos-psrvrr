@@ -1,4 +1,4 @@
-From: linux-cachyos-psrvrr experiment
+From: psrvrr experiment
 Subject: [PATCH] drm/i915/psr: allow PSR with VRR enabled (experiment)
 
 Since commit 38ff8d2824b7 ("drm/i915/display/dp: Do not enable PSR if VRR
@@ -9,14 +9,15 @@ source hardware limitation.
 Drop the check so a specific panel can be tested with PSR and VRR active
 together. Not for upstream: this removes the restriction for every panel.
 
-Made against v7.4.
+Made against v7.4 (CachyOS tag cachyos-7.4.0-5). In daily use on a Framework
+Laptop 13 Pro (CSOT MND508ZB1-1 panel) since 7.3.9.
 ---
  drivers/gpu/drm/i915/display/intel_psr.c | 6 ------
  1 file changed, 6 deletions(-)
 
 --- a/drivers/gpu/drm/i915/display/intel_psr.c
 +++ b/drivers/gpu/drm/i915/display/intel_psr.c
-@@ -1670,12 +1670,6 @@
+@@ -1670,12 +1670,6 @@ static bool _psr_compute_config(struct intel_dp *intel_dp,
  	if (!CAN_PSR(intel_dp) || !display->params.enable_psr)
  		return false;
  

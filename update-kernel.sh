@@ -93,7 +93,7 @@ fi
 if built_for "$want"; then
     echo "Already built; installing."
 else
-    "$here/build-kernel.sh" "$want" -- --clean "${extra[@]}"
+    "$here/build-kernel.sh" "$want" -- "${extra[@]}"
 fi
 
 mapfile -t pkgs < "$list"
@@ -101,11 +101,11 @@ if ! sudo pacman -U "${pkgs[@]}"; then
     die "install failed; run this script again to retry without rebuilding"
 fi
 
-# Drop packages and source tarballs left over from earlier versions.
+# Drop packages left over from earlier versions, and source tarballs from
+# before the build switched to git.
 dir=$workdir/linux-cachyos/linux-cachyos
 for old in "$dir"/linux-cachyos*-"$suffix"-*.pkg.tar.* "$dir"/cachyos-*.tar.gz*; do
     [[ -f $old ]] || continue
     grep -qxF "$old" "$list" && continue
-    [[ ${old##*/} == cachyos-"$want".tar.gz* ]] && continue
     rm -f "$old"
 done

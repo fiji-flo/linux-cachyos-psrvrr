@@ -4,13 +4,14 @@ Why Intel's Linux display driver (i915/xe) refuses panel self-refresh (PSR)
 while variable refresh (VRR) is active, and an experiment to lift that.
 
 **Status:** works — the patched kernel runs on a Framework Laptop 13 Pro with
-PSR2 and VRR active together.
+PSR2 and VRR active together. The patch is current for 7.4 (CachyOS
+7.4.0-6). 
 
 ## Results
 
 | Date | Kernel | Panel | Result |
 | --- | --- | --- | --- |
-| 2026-12-23 | 7.4.0-1-cachyos + patch | CSOT MND508ZB1-1 | PSR2 stays enabled with VRR on in the compositor; no flicker, no kernel errors; reported sound after further checks |
+| 2026-12-23 | 7.3.9-1-cachyos + patch | CSOT MND508ZB1-1 | PSR2 stays enabled with VRR on in the compositor; no flicker, no kernel errors; reported sound after further checks |
 
 ## Findings
 
@@ -66,7 +67,7 @@ rate and no PSR. With VRR active the link therefore gets no power saving.
 amdgpu commits `d7879340e987` (2025-01) and `69a46ce1f15b` (2025-04) disabled
 both PSR and Replay while VRR is active: "Replay and PSR will cause some
 video corruption while VRR is enabled". That code has since been restructured
-and it is unconfirmed whether the gate still exists in v7.3.
+and it is unconfirmed whether the gate still exists in v7.4.
 
 ### Software or firmware?
 
@@ -83,7 +84,7 @@ open question, and only a test answers it.
 ## Experiment
 
 `0001-drm-i915-psr-allow-PSR-with-VRR-enabled.patch` removes the check. It
-applies to v7.4, mainline and drm-tip. It lifts the restriction for every
+is made against v7.4 (CachyOS 7.4.0-6). It lifts the restriction for every
 panel, so it is a test patch, not something to upstream as is.
 
 ### Building a test kernel (CachyOS)
@@ -91,7 +92,7 @@ panel, so it is a test patch, not something to upstream as is.
 ```sh
 ./build-kernel.sh            # the kernel version you are running
 ./build-kernel.sh latest     # or whatever CachyOS ships now
-./build-kernel.sh 7.4.0-1    # or an explicit version
+./build-kernel.sh 7.4.0-6    # or an explicit version
 ```
 
 The script clones CachyOS's `linux-cachyos` packaging, picks the PKGBUILD for
@@ -100,15 +101,37 @@ that version, adds the patch and renames the package to
 command; it installs nothing itself. The renamed package installs next to the
 stock kernel, so the stock one stays available in the boot menu.
 
+The kernel source comes from git, not from the release tarball, and the build
+tree is kept between runs:
+
+- `build/linux.git` is a shallow clone of `CachyOS/linux` holding only the
+  tag being built. The first run downloads about 300 MB. Later versions fetch
+  only the objects that changed, usually a few MB or less.
+- The tree is checked out at `build/linux-cachyos/linux-cachyos/src/linux`
+  and updated in place, so `make` recompiles only what changed. Expect it to
+  grow to tens of GB with build output.
+- The source tag comes from the PKGBUILD, and a package release does not
+  always have a new one: 7.4.0-6 builds tag `cachyos-7.4.0-5`.
+- The tag's PGP signature is checked against the keys listed in the PKGBUILD.
+  Import them once with the `gpg --recv-keys` command the script prints, or
+  pass `-- --skippgpcheck`.
+
+Options:
+
 - `--prepare-only` stops after writing the PKGBUILD, to inspect it first.
-- Arguments after `--` go to `makepkg`.
-- The build tree goes in `build/` here (git-ignored); set `WORKDIR` to move
-  it. A full kernel build needs tens of GB and a good while.
+- Arguments after `--` go to `makepkg`. `-- --cleanbuild` throws the tree
+  away and builds from scratch; use it if an incremental build misbehaves.
+- Everything goes in `build/` here (git-ignored); set `WORKDIR` to move it.
 - CachyOS's PKGBUILD options are environment variables, so for example
   `_localmodcfg=yes ./build-kernel.sh` builds only the modules in your
-  modprobed-db database, which is much faster.
+  modprobed-db database, which is much faster. Changing these between runs
+  changes the config and recompiles most of the tree.
 
-Remove it again with `sudo pacman -R linux-cachyos-psrvrr
+Coming from the tarball version of this script: delete the old
+`build/linux-cachyos/linux-cachyos/src/cachyos-*` directory. The script stops
+and says so if it finds one.
+
+Remove the kernel again with `sudo pacman -R linux-cachyos-psrvrr
 linux-cachyos-psrvrr-headers`.
 
 ### Keeping it up to date
@@ -124,6 +147,8 @@ versions. If they differ it asks, builds the patched kernel for the new
 version and installs it with `sudo pacman -U`. If they match it says so and
 exits. `-y` skips the question; arguments after `--` go to `makepkg`.
 
+- The build is incremental (see above), and old packages in the build
+  directory are removed after a successful build.
 - Keep the stock `linux-cachyos` package installed. Its version is what this
   follows, and it is the fallback kernel.
 - The install step asks for your sudo password at the end of the build. If
